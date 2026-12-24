@@ -27,6 +27,12 @@ type BankTransferDetails = {
   bic?: string;
 };
 
+type BankTransferConfirmation = {
+  orderId: string;
+  grandTotal: number;
+  bankDetails: Omit<BankTransferDetails, "enabled">;
+};
+
 type PaymentMethod = "stripe" | "wero" | "bank_transfer";
 
 const emptyCustomer: Customer = {
@@ -48,6 +54,10 @@ export default function CartPage() {
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("stripe");
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState("");
+  const [bankTransferConfirmation, setBankTransferConfirmation] =
+    useState<BankTransferConfirmation | null>(null);
+  const [copiedField, setCopiedField] = useState("");
+  const [copyError, setCopyError] = useState("");
   const shippingCost = subtotal > 150 || cart.length === 0 ? 0 : 15;
   const grandTotal = subtotal + shippingCost;
 
@@ -103,17 +113,11 @@ export default function CartPage() {
           `Commande ${data.orderId} enregistrée. Envoyez ${data.grandTotal.toFixed(2)} € via Wero au ${data.weroDetails.phoneNumber}, au nom de ${data.weroDetails.recipientName}.`,
         );
       } else {
-        const { accountName, iban, bic } = data.bankDetails;
-        const details = [
-          accountName && `Bénéficiaire : ${accountName}`,
-          iban && `IBAN : ${iban}`,
-          bic && `BIC : ${bic}`,
-        ]
-          .filter(Boolean)
-          .join(" | ");
-        setMessage(
-          `Commande ${data.orderId} enregistrée. Effectuez le virement de ${data.grandTotal.toFixed(2)} €${details ? ` vers ${details}` : ". Contactez-nous pour obtenir les coordonnées bancaires"}. Référence : ${data.orderId}.`,
-        );
+        setBankTransferConfirmation({
+          orderId: data.orderId,
+          grandTotal: data.grandTotal,
+          bankDetails: data.bankDetails,
+        });
       }
       clearCart();
     } catch (error) {
@@ -125,20 +129,116 @@ export default function CartPage() {
     }
   };
 
+  const copyTransferDetail = async (label: string, value: string) => {
+    setCopyError("");
+    try {
+      await navigator.clipboard.writeText(value);
+      setCopiedField(label);
+    } catch {
+      setCopiedField("");
+      setCopyError(
+        "La copie a échoué. Sélectionnez l'information et copiez-la manuellement.",
+      );
+    }
+  };
+
+  const formatCurrency = (value: number) =>
+    new Intl.NumberFormat("fr-FR", {
+      style: "currency",
+      currency: "EUR",
+    }).format(value);
+
+  const copyableTransferRows = bankTransferConfirmation
+    ? [
+        {
+          label: "Montant",
+          value: formatCurrency(bankTransferConfirmation.grandTotal),
+        },
+        { label: "Référence", value: bankTransferConfirmation.orderId },
+        {
+          label: "Bénéficiaire",
+          value: bankTransferConfirmation.bankDetails.accountName,
+        },
+        { label: "IBAN", value: bankTransferConfirmation.bankDetails.iban },
+        { label: "BIC", value: bankTransferConfirmation.bankDetails.bic },
+      ].filter(
+        (row): row is { label: string; value: string } =>
+          Boolean(row.value),
+      )
+    : [];
+
   return (
     <main className="cart-page">
       <div className="cart-container">
         <h1 className="cart-page-title">Mon Panier</h1>
         {cart.length === 0 ? (
-          <div className="empty-cart">
-            {message && <p className="checkout-message">{message}</p>}
-            <i className="fa-solid fa-basket-shopping empty-icon"></i>
-            <h2>Votre panier est vide</h2>
-            <p>Découvrez nos produits et faites votre choix.</p>
-            <Link href="/boutique" className="btn-primary-cart">
-              Retour à la boutique
-            </Link>
-          </div>
+          bankTransferConfirmation ? (
+            <section
+              className="bank-transfer-confirmation"
+              aria-labelledby="bank-transfer-confirmation-title"
+            >
+              <p className="bank-transfer-order-success">
+                Commande {bankTransferConfirmation.orderId} enregistrée avec
+                succès.
+              </p>
+              <h2 id="bank-transfer-confirmation-title">
+                Coordonnées pour le virement
+              </h2>
+              <p className="bank-transfer-confirmation-intro">
+                Recopiez ces informations dans votre application bancaire.
+                Utilisez la référence de commande dans le libellé du virement.
+              </p>
+              <div className="bank-transfer-copy-list">
+                {copyableTransferRows.map(({ label, value }) => (
+                  <div className="bank-transfer-copy-row" key={label}>
+                    <span className="bank-transfer-copy-label">{label}</span>
+                    <strong className="bank-transfer-copy-value">{value}</strong>
+                    <button
+                      type="button"
+                      className="bank-transfer-copy-button"
+                      aria-label={`Copier ${label.toLowerCase()}`}
+                      title={`Copier ${label.toLowerCase()}`}
+                      onClick={() => copyTransferDetail(label, value)}
+                    >
+                      <i
+                        className={
+                          copiedField === label
+                            ? "fa-solid fa-check"
+                            : "fa-regular fa-copy"
+                        }
+                        aria-hidden="true"
+                      ></i>
+                    </button>
+                  </div>
+                ))}
+              </div>
+              <p className="bank-transfer-copy-feedback" aria-live="polite">
+                {copiedField ? `${copiedField} copié.` : ""}
+              </p>
+              {copyError && (
+                <p className="bank-transfer-copy-error" role="alert">
+                  {copyError}
+                </p>
+              )}
+              <p className="bank-transfer-confirmation-note">
+                Votre commande sera préparée dès réception et validation des
+                fonds.
+              </p>
+              <Link href="/boutique" className="btn-primary-cart">
+                Retour à la boutique
+              </Link>
+            </section>
+          ) : (
+            <div className="empty-cart">
+              {message && <p className="checkout-message">{message}</p>}
+              <i className="fa-solid fa-basket-shopping empty-icon"></i>
+              <h2>Votre panier est vide</h2>
+              <p>Découvrez nos produits et faites votre choix.</p>
+              <Link href="/boutique" className="btn-primary-cart">
+                Retour à la boutique
+              </Link>
+            </div>
+          )
         ) : (
           <form className="cart-layout" onSubmit={checkout}>
             <div className="cart-items-section">
