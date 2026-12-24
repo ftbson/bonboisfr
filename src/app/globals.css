@@ -1918,13 +1918,43 @@ a {
 }
 
 .bank-transfer-confirmation {
+  position: fixed;
+  inset: 0;
+  width: min(620px, calc(100% - 2rem));
   max-width: 620px;
-  margin: 2rem auto;
+  max-height: calc(100% - 2rem);
+  margin: auto;
+  overflow-y: auto;
   padding: clamp(1.25rem, 5vw, 2rem);
   border: 1px solid #e5ded3;
   border-radius: 28px;
   background: #fffdf9;
   color: #3f3428;
+  box-shadow: 0 24px 80px rgba(24, 18, 13, 0.3);
+}
+
+.bank-transfer-confirmation::backdrop {
+  background: rgba(24, 18, 13, 0.58);
+  backdrop-filter: blur(3px);
+}
+
+.bank-transfer-confirmation-close {
+  display: grid;
+  width: 2.5rem;
+  height: 2.5rem;
+  margin: 0 0 0.5rem auto;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  background: #f2ece3;
+  color: #4b3d30;
+  cursor: pointer;
+  font-size: 1rem;
+}
+
+.bank-transfer-confirmation-close:focus-visible {
+  outline: 2px solid var(--color-wood);
+  outline-offset: 2px;
 }
 
 .bank-transfer-confirmation h2 {

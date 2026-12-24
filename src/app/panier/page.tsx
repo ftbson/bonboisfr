@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useCart } from "@/context/CartContext";
 
 type Customer = {
@@ -56,6 +56,7 @@ export default function CartPage() {
   const [message, setMessage] = useState("");
   const [bankTransferConfirmation, setBankTransferConfirmation] =
     useState<BankTransferConfirmation | null>(null);
+  const confirmationDialogRef = useRef<HTMLDialogElement>(null);
   const [copiedField, setCopiedField] = useState("");
   const [copyError, setCopyError] = useState("");
   const shippingCost = subtotal > 150 || cart.length === 0 ? 0 : 15;
@@ -76,6 +77,13 @@ export default function CartPage() {
       })
       .catch(() => setBankTransferDetails({ enabled: false }));
   }, []);
+
+  useEffect(() => {
+    const dialog = confirmationDialogRef.current;
+    if (bankTransferConfirmation && dialog && !dialog.open) {
+      dialog.showModal();
+    }
+  }, [bankTransferConfirmation]);
 
   const updateCustomer = (field: keyof Customer, value: string) =>
     setCustomer((current) => ({ ...current, [field]: value }));
@@ -172,73 +180,15 @@ export default function CartPage() {
       <div className="cart-container">
         <h1 className="cart-page-title">Mon Panier</h1>
         {cart.length === 0 ? (
-          bankTransferConfirmation ? (
-            <section
-              className="bank-transfer-confirmation"
-              aria-labelledby="bank-transfer-confirmation-title"
-            >
-              <p className="bank-transfer-order-success">
-                Commande {bankTransferConfirmation.orderId} enregistrée avec
-                succès.
-              </p>
-              <h2 id="bank-transfer-confirmation-title">
-                Coordonnées pour le virement
-              </h2>
-              <p className="bank-transfer-confirmation-intro">
-                Recopiez ces informations dans votre application bancaire.
-                Utilisez la référence de commande dans le libellé du virement.
-              </p>
-              <div className="bank-transfer-copy-list">
-                {copyableTransferRows.map(({ label, value }) => (
-                  <div className="bank-transfer-copy-row" key={label}>
-                    <span className="bank-transfer-copy-label">{label}</span>
-                    <strong className="bank-transfer-copy-value">{value}</strong>
-                    <button
-                      type="button"
-                      className="bank-transfer-copy-button"
-                      aria-label={`Copier ${label.toLowerCase()}`}
-                      title={`Copier ${label.toLowerCase()}`}
-                      onClick={() => copyTransferDetail(label, value)}
-                    >
-                      <i
-                        className={
-                          copiedField === label
-                            ? "fa-solid fa-check"
-                            : "fa-regular fa-copy"
-                        }
-                        aria-hidden="true"
-                      ></i>
-                    </button>
-                  </div>
-                ))}
-              </div>
-              <p className="bank-transfer-copy-feedback" aria-live="polite">
-                {copiedField ? `${copiedField} copié.` : ""}
-              </p>
-              {copyError && (
-                <p className="bank-transfer-copy-error" role="alert">
-                  {copyError}
-                </p>
-              )}
-              <p className="bank-transfer-confirmation-note">
-                Votre commande sera préparée dès réception et validation des
-                fonds.
-              </p>
-              <Link href="/boutique" className="btn-primary-cart">
-                Retour à la boutique
-              </Link>
-            </section>
-          ) : (
-            <div className="empty-cart">
-              {message && <p className="checkout-message">{message}</p>}
-              <i className="fa-solid fa-basket-shopping empty-icon"></i>
-              <h2>Votre panier est vide</h2>
-              <p>Découvrez nos produits et faites votre choix.</p>
-              <Link href="/boutique" className="btn-primary-cart">
-                Retour à la boutique
-              </Link>
-            </div>
-          )
+          <div className="empty-cart">
+            {message && <p className="checkout-message">{message}</p>}
+            <i className="fa-solid fa-basket-shopping empty-icon"></i>
+            <h2>Votre panier est vide</h2>
+            <p>Découvrez nos produits et faites votre choix.</p>
+            <Link href="/boutique" className="btn-primary-cart">
+              Retour à la boutique
+            </Link>
+          </div>
         ) : (
           <form className="cart-layout" onSubmit={checkout}>
             <div className="cart-items-section">
@@ -472,6 +422,73 @@ export default function CartPage() {
               </button>
             </div>
           </form>
+        )}
+        {bankTransferConfirmation && (
+          <dialog
+            ref={confirmationDialogRef}
+            className="bank-transfer-confirmation"
+            aria-labelledby="bank-transfer-confirmation-title"
+            onClose={() => setBankTransferConfirmation(null)}
+          >
+            <button
+              type="button"
+              className="bank-transfer-confirmation-close"
+              aria-label="Fermer la confirmation"
+              onClick={() => confirmationDialogRef.current?.close()}
+            >
+              <i className="fa-solid fa-xmark" aria-hidden="true"></i>
+            </button>
+            <p className="bank-transfer-order-success">
+              Félicitations ! Votre commande{" "}
+              {bankTransferConfirmation.orderId} est enregistrée.
+            </p>
+            <h2 id="bank-transfer-confirmation-title">
+              Coordonnées pour le virement
+            </h2>
+            <p className="bank-transfer-confirmation-intro">
+              Recopiez ces informations dans votre application bancaire.
+              Utilisez la référence de commande dans le libellé du virement.
+            </p>
+            <div className="bank-transfer-copy-list">
+              {copyableTransferRows.map(({ label, value }) => (
+                <div className="bank-transfer-copy-row" key={label}>
+                  <span className="bank-transfer-copy-label">{label}</span>
+                  <strong className="bank-transfer-copy-value">{value}</strong>
+                  <button
+                    type="button"
+                    className="bank-transfer-copy-button"
+                    aria-label={`Copier ${label.toLowerCase()}`}
+                    title={`Copier ${label.toLowerCase()}`}
+                    onClick={() => copyTransferDetail(label, value)}
+                  >
+                    <i
+                      className={
+                        copiedField === label
+                          ? "fa-solid fa-check"
+                          : "fa-regular fa-copy"
+                      }
+                      aria-hidden="true"
+                    ></i>
+                  </button>
+                </div>
+              ))}
+            </div>
+            <p className="bank-transfer-copy-feedback" aria-live="polite">
+              {copiedField ? `${copiedField} copié.` : ""}
+            </p>
+            {copyError && (
+              <p className="bank-transfer-copy-error" role="alert">
+                {copyError}
+              </p>
+            )}
+            <p className="bank-transfer-confirmation-note">
+              Votre commande sera préparée dès réception et validation des
+              fonds.
+            </p>
+            <Link href="/boutique" className="btn-primary-cart">
+              Retour à la boutique
+            </Link>
+          </dialog>
         )}
       </div>
     </main>
